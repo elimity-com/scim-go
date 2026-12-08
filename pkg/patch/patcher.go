@@ -69,7 +69,25 @@ func (p *patcher) writeAt(root core.Object, path filter.Path, kind Op, incoming 
 	if err != nil {
 		return err
 	}
-	return target.write(kind, incoming)
+	return target.write(kind, entraBoolean(target.attr, incoming))
+}
+
+// entraBoolean accepts "True" and "False" for a boolean attribute, case insensitively. Microsoft Entra ID sends
+// booleans as these strings unless its SCIM compliance flag aadOptscim062020 is set, and its provisioning on demand
+// ignores that flag.
+func entraBoolean(attr *core.Attribute, incoming any) any {
+	text, ok := incoming.(string)
+	if !ok || attr.Type != core.TypeBoolean {
+		return incoming
+	}
+	switch {
+	case strings.EqualFold(text, "true"):
+		return true
+	case strings.EqualFold(text, "false"):
+		return false
+	default:
+		return incoming
+	}
 }
 
 func (p *patcher) remove(root core.Object, op Operation) error {

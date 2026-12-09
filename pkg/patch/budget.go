@@ -8,23 +8,11 @@ import (
 
 const DefaultMaxWriteBytes = 8 << 20
 
-type Option func(*budget)
-
 type budget struct {
 	max            int
 	spent          int
 	maxOutputBytes int
 	outputSpent    int
-}
-
-// MaxFilterEvaluations caps the value filter clause checks of one request; costlier requests are refused, and zero lifts the cap.
-func MaxFilterEvaluations(n int) Option {
-	return func(b *budget) { b.max = n }
-}
-
-// MaxWriteBytes caps the bytes one request's add and replace operations may write; costlier requests are refused, and zero lifts the cap.
-func MaxWriteBytes(n int) Option {
-	return func(b *budget) { b.maxOutputBytes = n }
 }
 
 func (b *budget) charge(evaluations int) error {

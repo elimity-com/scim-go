@@ -10,6 +10,7 @@ type Limits struct {
 	protocol.Limits
 	MaxFilterEvaluations int
 	MaxWriteBytes        int
+	AcceptStringBooleans bool
 }
 
 var DefaultLimits = Limits{

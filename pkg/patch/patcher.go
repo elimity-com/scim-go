@@ -16,9 +16,10 @@ import (
 var permissiveAttr = &core.Attribute{}
 
 type patcher struct {
-	schemas core.Schemas
-	budget  *budget
-	indexes indexCache
+	schemas              core.Schemas
+	budget               *budget
+	indexes              indexCache
+	acceptStringBooleans bool
 }
 
 func (p *patcher) run(root core.Object, ops []Operation) error {
@@ -69,13 +70,15 @@ func (p *patcher) writeAt(root core.Object, path filter.Path, kind Op, incoming 
 	if err != nil {
 		return err
 	}
-	return target.write(kind, entraBoolean(target.attr, incoming))
+	if p.acceptStringBooleans {
+		incoming = stringBoolean(target.attr, incoming)
+	}
+	return target.write(kind, incoming)
 }
 
-// entraBoolean accepts "True" and "False" for a boolean attribute, case insensitively. Microsoft Entra ID sends
-// booleans as these strings unless its SCIM compliance flag aadOptscim062020 is set, and its provisioning on demand
-// ignores that flag.
-func entraBoolean(attr *core.Attribute, incoming any) any {
+// stringBoolean returns incoming as a boolean if attr is a boolean attribute and incoming is "true" or "false", in any
+// case, and returns incoming unchanged otherwise.
+func stringBoolean(attr *core.Attribute, incoming any) any {
 	text, ok := incoming.(string)
 	if !ok || attr.Type != core.TypeBoolean {
 		return incoming

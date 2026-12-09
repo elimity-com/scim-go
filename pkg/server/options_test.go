@@ -201,6 +201,26 @@ func TestMaxPatchWriteBytes(t *testing.T) {
 	})
 }
 
+func TestAcceptStringBooleans(t *testing.T) {
+	patchActive := func(t *testing.T, options ...server.Option[*server.Server]) int {
+		t.Helper()
+		srv, id := newUserWithID(t, core.User{UserName: "bjensen"}, options...)
+		request := protocol.PatchRequest{
+			Schemas:    []core.SchemaURI{protocol.SchemaPatchOp},
+			Operations: []patch.Operation{{Op: patch.OpReplace, Path: "active", Value: json.RawMessage(`"False"`)}},
+		}
+		return srv.Patch(t, basePath+"/Users/"+id, request).StatusCode
+	}
+
+	t.Run("refuses a string boolean by default", func(t *testing.T) {
+		assert.Equal(t, http.StatusBadRequest, patchActive(t))
+	})
+
+	t.Run("accepts a string boolean when enabled", func(t *testing.T) {
+		assert.Equal(t, http.StatusOK, patchActive(t, server.AcceptStringBooleans()))
+	})
+}
+
 func TestListValidatesTheQueryBeforeTheRepository(t *testing.T) {
 	srv := newClient(t, server.New(basePath, fullServiceProviderConfig(),
 		server.WithResource(server.NewResource[*core.User]("User", "/Users", core.SchemaUser, core.UserAttributes()...).WithRepository(failingRepository{cause: errors.New("unreachable")})),

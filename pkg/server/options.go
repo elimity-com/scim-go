@@ -32,6 +32,12 @@ func MaxPatchWriteBytes(n int) Option[*Server] {
 	return func(s *Server) { s.limits.MaxWriteBytes = n }
 }
 
+// AcceptStringBooleans lets PATCH operations set a boolean attribute to "true" or "false", in any case, as Microsoft
+// Entra ID sends them; RFC 7643 requires a JSON boolean, so it is off by default.
+func AcceptStringBooleans() Option[*Server] {
+	return func(s *Server) { s.limits.AcceptStringBooleans = true }
+}
+
 // MaxBodySize caps the request body; larger bodies get 413, per RFC 7644, Section 3.12.
 func MaxBodySize(n int64) Option[*Server] {
 	return func(s *Server) { s.maxBodySize = n }

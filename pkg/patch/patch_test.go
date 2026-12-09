@@ -51,8 +51,7 @@ func TestApplyNoPathMergeRejectsANonObjectExtension(t *testing.T) {
 	assert.Equal(t, scimerrors.ErrInvalidValue(strconv.Quote(string(core.SchemaEnterpriseUser))+" must be an object"), err)
 }
 
-// Microsoft Entra ID sends booleans as "True" and "False" without its SCIM compliance flag.
-func TestApplyAcceptsEntraBooleanStrings(t *testing.T) {
+func TestApplyAcceptStringBooleans(t *testing.T) {
 	schemas := []*core.Schema{(&core.Schema{ID: core.SchemaUser, Name: "User"}).With(core.UserAttributes()...)}
 	for _, test := range []struct {
 		operation patch.Operation
@@ -67,10 +66,19 @@ func TestApplyAcceptsEntraBooleanStrings(t *testing.T) {
 	} {
 		item := map[string]any{"active": true}
 
-		require.NoError(t, apply(item, schemas, test.operation))
+		require.NoError(t, patch.Apply(item, []patch.Operation{test.operation}, schemas, patch.AcceptStringBooleans()))
 
 		assert.Equal(t, test.want, item[test.name])
 	}
+}
+
+func TestApplyKeepsStringBooleansByDefault(t *testing.T) {
+	schemas := []*core.Schema{(&core.Schema{ID: core.SchemaUser, Name: "User"}).With(core.UserAttributes()...)}
+	item := map[string]any{"active": true}
+
+	require.NoError(t, apply(item, schemas, operation(patch.OpReplace, "active", `"False"`)))
+
+	assert.Equal(t, "False", item["active"])
 }
 
 func TestApplyAddAppendsAndIsCaseInsensitive(t *testing.T) {

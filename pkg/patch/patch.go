@@ -7,9 +7,10 @@ import (
 
 // Apply applies the operations to resource in place; RFC 7644 Section 3.5.2 atomicity is left to the caller.
 func Apply(resource core.Object, ops []Operation, schemas core.Schemas, opts ...Option) error {
-	budget := &budget{maxOutputBytes: DefaultMaxWriteBytes}
+	o := options{budget: budget{maxOutputBytes: DefaultMaxWriteBytes}}
 	for _, opt := range opts {
-		opt(budget)
+		opt(&o)
 	}
-	return (&patcher{schemas: schemas, budget: budget, indexes: indexCache{}}).run(resource, ops)
+	p := &patcher{schemas: schemas, budget: &o.budget, indexes: indexCache{}, acceptStringBooleans: o.acceptStringBooleans}
+	return p.run(resource, ops)
 }

@@ -145,7 +145,11 @@ func (s *service[T]) current(ctx context.Context, id string, versions []string) 
 
 func (s *service[T]) patched(before snapshot[T], req *protocol.PatchRequest) (revision[T], error) {
 	document := before.object
-	patched, err := req.Patch[T](document, s.schemas, patch.MaxFilterEvaluations(s.limits.MaxFilterEvaluations), patch.MaxWriteBytes(s.limits.MaxWriteBytes))
+	opts := []patch.Option{patch.MaxFilterEvaluations(s.limits.MaxFilterEvaluations), patch.MaxWriteBytes(s.limits.MaxWriteBytes)}
+	if s.limits.AcceptStringBooleans {
+		opts = append(opts, patch.AcceptStringBooleans())
+	}
+	patched, err := req.Patch[T](document, s.schemas, opts...)
 	if err != nil {
 		return revision[T]{}, err
 	}

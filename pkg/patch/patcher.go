@@ -20,6 +20,7 @@ type patcher struct {
 	budget               *budget
 	indexes              indexCache
 	acceptStringBooleans bool
+	createFilteredValues bool
 }
 
 func (p *patcher) run(root core.Object, ops []Operation) error {
@@ -169,7 +170,7 @@ func (p *patcher) target(root core.Object, path filter.Path) (*target, error) {
 	if err := gate(parent); err != nil {
 		return nil, err
 	}
-	t := &target{root: root, extension: p.extension(path), parent: parent, path: path, budget: p.budget, indexes: p.indexes}
+	t := &target{root: root, extension: p.extension(path), parent: parent, path: path, budget: p.budget, indexes: p.indexes, createFilteredValues: p.createFilteredValues}
 	if path.ValueFilter != nil {
 		t.filter = filterState{parent: parent, budget: p.budget}
 		if t.filter.match, t.filter.clauses, err = compile(parent, path.ValueFilter); err != nil {

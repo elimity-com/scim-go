@@ -11,6 +11,7 @@ type Limits struct {
 	MaxFilterEvaluations int
 	MaxWriteBytes        int
 	AcceptStringBooleans bool
+	CreateFilteredValues bool
 }
 
 var DefaultLimits = Limits{

@@ -221,6 +221,40 @@ func TestAcceptStringBooleans(t *testing.T) {
 	})
 }
 
+// The request Microsoft Entra ID sends when a user gets a new mobile phone number.
+func TestCreateFilteredValues(t *testing.T) {
+	patchUser := func(t *testing.T, options ...server.Option[*server.Server]) (*scimtest.Client, string, int) {
+		t.Helper()
+		user := core.User{UserName: "bjensen", Emails: []core.Email{{Type: "work", Value: "a@example.com"}}}
+		srv, id := newUserWithID(t, user, options...)
+		request := protocol.PatchRequest{
+			Schemas: []core.SchemaURI{protocol.SchemaPatchOp},
+			Operations: []patch.Operation{
+				{Op: patch.OpReplace, Path: `emails[type eq "work"].value`, Value: json.RawMessage(`"b@example.com"`)},
+				{Op: patch.OpReplace, Path: `phoneNumbers[type eq "mobile"].value`, Value: json.RawMessage(`"+32467420420"`)},
+				{Op: patch.OpReplace, Path: "userName", Value: json.RawMessage(`"b@example.com"`)},
+			},
+		}
+		return srv, id, srv.Patch(t, basePath+"/Users/"+id, request).StatusCode
+	}
+
+	t.Run("refuses a replace that matches no value by default", func(t *testing.T) {
+		_, _, status := patchUser(t)
+
+		assert.Equal(t, http.StatusBadRequest, status)
+	})
+
+	t.Run("creates the value when enabled", func(t *testing.T) {
+		srv, id, status := patchUser(t, server.CreateFilteredValues())
+		require.Equal(t, http.StatusOK, status)
+
+		user := scimtest.Decode[core.User](t, srv.Get(t, basePath+"/Users/"+id))
+		assert.Equal(t, "b@example.com", user.UserName)
+		assert.Equal(t, []core.Email{{Type: "work", Value: "b@example.com"}}, user.Emails)
+		assert.Equal(t, []core.PhoneNumber{{Type: "mobile", Value: "+32467420420"}}, user.PhoneNumbers)
+	})
+}
+
 func TestListValidatesTheQueryBeforeTheRepository(t *testing.T) {
 	srv := newClient(t, server.New(basePath, fullServiceProviderConfig(),
 		server.WithResource(server.NewResource[*core.User]("User", "/Users", core.SchemaUser, core.UserAttributes()...).WithRepository(failingRepository{cause: errors.New("unreachable")})),

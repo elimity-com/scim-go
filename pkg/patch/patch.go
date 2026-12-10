@@ -11,6 +11,6 @@ func Apply(resource core.Object, ops []Operation, schemas core.Schemas, opts ...
 	for _, opt := range opts {
 		opt(&o)
 	}
-	p := &patcher{schemas: schemas, budget: &o.budget, indexes: indexCache{}, acceptStringBooleans: o.acceptStringBooleans}
+	p := &patcher{schemas: schemas, budget: &o.budget, indexes: indexCache{}, acceptStringBooleans: o.acceptStringBooleans, createFilteredValues: o.createFilteredValues}
 	return p.run(resource, ops)
 }

@@ -6,6 +6,7 @@ type Option func(*options)
 type options struct {
 	budget               budget
 	acceptStringBooleans bool
+	createFilteredValues bool
 }
 
 // MaxFilterEvaluations caps the value filter clause checks of one request; costlier requests are refused, and zero lifts the cap.
@@ -23,4 +24,12 @@ func MaxWriteBytes(n int) Option {
 // requires a JSON boolean.
 func AcceptStringBooleans() Option {
 	return func(o *options) { o.acceptStringBooleans = true }
+}
+
+// CreateFilteredValues lets add and replace operations whose path filters a multi-valued attribute create the value the
+// filter describes when no value matches it, as Microsoft Entra ID expects when it sets a new phone number or address.
+// It only applies to a filter that compares sub-attributes with "eq", joined by "and"; RFC 7644, Section 3.5.2.3
+// requires such a replace to fail with "noTarget".
+func CreateFilteredValues() Option {
+	return func(o *options) { o.createFilteredValues = true }
 }

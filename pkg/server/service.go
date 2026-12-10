@@ -149,6 +149,9 @@ func (s *service[T]) patched(before snapshot[T], req *protocol.PatchRequest) (re
 	if s.limits.AcceptStringBooleans {
 		opts = append(opts, patch.AcceptStringBooleans())
 	}
+	if s.limits.CreateFilteredValues {
+		opts = append(opts, patch.CreateFilteredValues())
+	}
 	patched, err := req.Patch[T](document, s.schemas, opts...)
 	if err != nil {
 		return revision[T]{}, err

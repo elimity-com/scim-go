@@ -38,6 +38,14 @@ func AcceptStringBooleans() Option[*Server] {
 	return func(s *Server) { s.limits.AcceptStringBooleans = true }
 }
 
+// CreateFilteredValues lets add and replace operations whose path filters a multi-valued attribute create the value the
+// filter describes when no value matches it, as Microsoft Entra ID expects when it sets a new phone number or address.
+// It only applies to a filter that compares sub-attributes with "eq", joined by "and". RFC 7644, Section 3.5.2.3
+// requires a replace that matches no value to fail with "noTarget", so it is off by default.
+func CreateFilteredValues() Option[*Server] {
+	return func(s *Server) { s.limits.CreateFilteredValues = true }
+}
+
 // MaxBodySize caps the request body; larger bodies get 413, per RFC 7644, Section 3.12.
 func MaxBodySize(n int64) Option[*Server] {
 	return func(s *Server) { s.maxBodySize = n }

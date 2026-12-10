@@ -2,6 +2,7 @@ package patch
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"github.com/supabase-community/scim-go/internal/value"
@@ -11,14 +12,15 @@ import (
 )
 
 type target struct {
-	root      core.Object
-	extension string
-	parent    *core.Attribute
-	attr      *core.Attribute
-	path      filter.Path
-	filter    filterState
-	budget    *budget
-	indexes   indexCache
+	root                 core.Object
+	extension            string
+	parent               *core.Attribute
+	attr                 *core.Attribute
+	path                 filter.Path
+	filter               filterState
+	budget               *budget
+	indexes              indexCache
+	createFilteredValues bool
 }
 
 func (t *target) write(kind Op, incoming any) error {
@@ -32,7 +34,9 @@ func (t *target) write(kind Op, incoming any) error {
 	stripReadOnly(t.owner(), incoming)
 	holders, err := t.holders(true)
 	if err != nil {
-		return err
+		if holders, err = t.seeded(kind, err); err != nil {
+			return err
+		}
 	}
 	if err := t.chargeOutput(len(holders), incoming); err != nil {
 		return err
@@ -50,6 +54,27 @@ func (t *target) write(kind Op, incoming any) error {
 	adds.record(kind, before, incoming)
 	t.unassignEmptyExtension()
 	return nil
+}
+
+// seeded adds the value that the path's filter describes when no value matched it, if the operation may create one;
+// otherwise it returns cause.
+func (t *target) seeded(kind Op, cause error) ([]core.Object, error) {
+	if !t.createFilteredValues || t.filter.match == nil || kind == OpRemove || !errors.Is(cause, scimerrors.ErrNoTarget("")) {
+		return nil, cause
+	}
+	element, ok := seed(t.parent, t.path.ValueFilter)
+	if !ok {
+		return nil, cause
+	}
+	container, err := t.container(true)
+	if err != nil {
+		return nil, err
+	}
+	elements, _ := container.Get(t.path.Name).([]any)
+	container.Set(t.path.Name, append(elements, map[string]any(element)))
+	t.filter.matched = append(make([]bool, len(elements)), true)
+	clear(t.indexes)
+	return []core.Object{element}, nil
 }
 
 func (t *target) chargeOutput(count int, incoming any) error {

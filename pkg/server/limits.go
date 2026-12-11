@@ -11,6 +11,7 @@ type Limits struct {
 	MaxFilterEvaluations int
 	MaxWriteBytes        int
 	AcceptStringBooleans bool
+	AcceptStringValues   bool
 	CreateFilteredValues bool
 }
 

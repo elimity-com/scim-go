@@ -81,6 +81,53 @@ func TestApplyKeepsStringBooleansByDefault(t *testing.T) {
 	assert.Equal(t, "False", item["active"])
 }
 
+func TestApplyAcceptStringValues(t *testing.T) {
+	manager := string(core.SchemaEnterpriseUser) + ":manager"
+	for name, test := range map[string]struct {
+		operation patch.Operation
+		want      map[string]any
+	}{
+		"add":              {operation(patch.OpAdd, manager, `"26118915"`), map[string]any{"manager": map[string]any{"value": "26118915"}}},
+		"replace":          {operation(patch.OpReplace, manager, `"26118915"`), map[string]any{"manager": map[string]any{"value": "26118915"}}},
+		"no path":          {patch.Operation{Op: patch.OpAdd, Value: json.RawMessage(`{"` + manager + `":"26118915"}`)}, map[string]any{"manager": map[string]any{"value": "26118915"}}},
+		"object":           {operation(patch.OpAdd, manager, `{"value":"26118915"}`), map[string]any{"manager": map[string]any{"value": "26118915"}}},
+		"sub-attribute":    {operation(patch.OpAdd, manager+".value", `"26118915"`), map[string]any{"manager": map[string]any{"value": "26118915"}}},
+		"simple attribute": {operation(patch.OpAdd, string(core.SchemaEnterpriseUser)+":department", `"Sales"`), map[string]any{"department": "Sales"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			item := map[string]any{}
+
+			require.NoError(t, patch.Apply(item, []patch.Operation{test.operation}, enterpriseSchemas(), patch.AcceptStringValues()))
+
+			assert.Equal(t, test.want, item[string(core.SchemaEnterpriseUser)])
+		})
+	}
+}
+
+func TestApplyAcceptStringValuesKeepsOtherStrings(t *testing.T) {
+	schemas := append(enterpriseSchemas(), (&core.Schema{ID: "urn:example:widget"}).With(
+		core.NewAttribute("tags", core.TypeComplex).AsMultiValued().With(core.NewAttribute("value", core.TypeString)),
+		core.NewAttribute("size", core.TypeComplex).With(core.NewAttribute("width", core.TypeString)),
+	))
+	for name, want := range map[string]any{"tags": []any{"x"}, "size": "x"} {
+		t.Run(name, func(t *testing.T) {
+			item := map[string]any{}
+
+			require.NoError(t, patch.Apply(item, []patch.Operation{operation(patch.OpReplace, "urn:example:widget:"+name, `"x"`)}, schemas, patch.AcceptStringValues()))
+
+			assert.Equal(t, map[string]any{name: want}, item["urn:example:widget"])
+		})
+	}
+}
+
+func TestApplyKeepsStringValuesByDefault(t *testing.T) {
+	item := map[string]any{}
+
+	require.NoError(t, apply(item, enterpriseSchemas(), operation(patch.OpAdd, string(core.SchemaEnterpriseUser)+":manager", `"26118915"`)))
+
+	assert.Equal(t, map[string]any{"manager": "26118915"}, item[string(core.SchemaEnterpriseUser)])
+}
+
 func TestApplyAddAppendsAndIsCaseInsensitive(t *testing.T) {
 	item := map[string]any{"emails": []any{map[string]any{"value": "a@b.com"}}}
 

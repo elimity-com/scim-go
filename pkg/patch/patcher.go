@@ -20,6 +20,7 @@ type patcher struct {
 	budget               *budget
 	indexes              indexCache
 	acceptStringBooleans bool
+	acceptStringValues   bool
 	createFilteredValues bool
 }
 
@@ -74,7 +75,20 @@ func (p *patcher) writeAt(root core.Object, path filter.Path, kind Op, incoming 
 	if p.acceptStringBooleans {
 		incoming = stringBoolean(target.attr, incoming)
 	}
+	if p.acceptStringValues {
+		incoming = stringValue(target.attr, incoming)
+	}
 	return target.write(kind, incoming)
+}
+
+// stringValue returns incoming as an object holding it in the "value" sub-attribute if attr is a single-valued complex
+// attribute with that sub-attribute and incoming is a string, and returns incoming unchanged otherwise.
+func stringValue(attr *core.Attribute, incoming any) any {
+	text, ok := incoming.(string)
+	if !ok || attr.Type != core.TypeComplex || attr.MultiValued || attr.SubAttribute("value") == nil {
+		return incoming
+	}
+	return map[string]any{attr.SubAttribute("value").Name: text}
 }
 
 // stringBoolean returns incoming as a boolean if attr is a boolean attribute and incoming is "true" or "false", in any

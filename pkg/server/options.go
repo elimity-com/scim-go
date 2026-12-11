@@ -38,6 +38,13 @@ func AcceptStringBooleans() Option[*Server] {
 	return func(s *Server) { s.limits.AcceptStringBooleans = true }
 }
 
+// AcceptStringValues lets PATCH add and replace operations set a single-valued complex attribute with a "value"
+// sub-attribute to a string, which they store as that sub-attribute, as Microsoft Entra ID sends the enterprise
+// extension's manager; RFC 7643 requires a JSON object, so it is off by default.
+func AcceptStringValues() Option[*Server] {
+	return func(s *Server) { s.limits.AcceptStringValues = true }
+}
+
 // CreateFilteredValues lets add and replace operations whose path filters a multi-valued attribute create the value the
 // filter describes when no value matches it, as Microsoft Entra ID expects when it sets a new phone number or address.
 // It only applies to a filter that compares sub-attributes with "eq", joined by "and". RFC 7644, Section 3.5.2.3

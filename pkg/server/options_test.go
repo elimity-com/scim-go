@@ -221,6 +221,40 @@ func TestAcceptStringBooleans(t *testing.T) {
 	})
 }
 
+// The request Microsoft Entra ID sends when it sets a user's manager.
+func TestAcceptStringValues(t *testing.T) {
+	patchManager := func(t *testing.T, options ...server.Option[*server.Server]) (*scimtest.Client, string, int) {
+		t.Helper()
+		options = append(options, server.WithResource(server.NewResource[*core.User]("User", "/Users", core.SchemaUser, core.UserAttributes()...).
+			WithExtension(core.SchemaEnterpriseUser, core.EnterpriseUserAttributes()...)))
+		srv := newClient(t, server.New(basePath, fullServiceProviderConfig(), options...))
+		created := srv.Post(t, basePath+"/Users", core.User{UserName: "bjensen"})
+		require.Equal(t, http.StatusCreated, created.StatusCode)
+		id := scimtest.Decode[core.User](t, created).ID
+		request := protocol.PatchRequest{
+			Schemas:    []core.SchemaURI{protocol.SchemaPatchOp},
+			Operations: []patch.Operation{{Op: patch.OpAdd, Path: string(core.SchemaEnterpriseUser) + ":manager", Value: json.RawMessage(`"26118915"`)}},
+		}
+		return srv, id, srv.Patch(t, basePath+"/Users/"+id, request).StatusCode
+	}
+
+	t.Run("refuses a string manager by default", func(t *testing.T) {
+		_, _, status := patchManager(t)
+
+		assert.Equal(t, http.StatusBadRequest, status)
+	})
+
+	t.Run("stores a string manager as its value when enabled", func(t *testing.T) {
+		srv, id, status := patchManager(t, server.AcceptStringValues())
+		require.Equal(t, http.StatusOK, status)
+
+		user := scimtest.Decode[core.User](t, srv.Get(t, basePath+"/Users/"+id))
+		require.NotNil(t, user.EnterpriseUser)
+		require.NotNil(t, user.EnterpriseUser.Manager)
+		assert.Equal(t, "26118915", user.EnterpriseUser.Manager.Value)
+	})
+}
+
 // The request Microsoft Entra ID sends when a user gets a new mobile phone number.
 func TestCreateFilteredValues(t *testing.T) {
 	patchUser := func(t *testing.T, options ...server.Option[*server.Server]) (*scimtest.Client, string, int) {

@@ -6,6 +6,7 @@ type Option func(*options)
 type options struct {
 	budget               budget
 	acceptStringBooleans bool
+	acceptStringValues   bool
 	createFilteredValues bool
 }
 
@@ -20,10 +21,16 @@ func MaxWriteBytes(n int) Option {
 }
 
 // AcceptStringBooleans lets operations set a boolean attribute to "true" or "false", in any case, as Microsoft Entra ID
-// sends them unless its SCIM compliance flag aadOptscim062020 is set, and always in its provisioning on demand; RFC 7643
-// requires a JSON boolean.
+// sends them unless its SCIM compliance flag aadOptscim062020 is set; RFC 7643 requires a JSON boolean.
 func AcceptStringBooleans() Option {
 	return func(o *options) { o.acceptStringBooleans = true }
+}
+
+// AcceptStringValues lets add and replace operations set a single-valued complex attribute with a "value" sub-attribute
+// to a string, which they store as that sub-attribute, as Microsoft Entra ID sends the enterprise extension's manager;
+// RFC 7643 requires a JSON object.
+func AcceptStringValues() Option {
+	return func(o *options) { o.acceptStringValues = true }
 }
 
 // CreateFilteredValues lets add and replace operations whose path filters a multi-valued attribute create the value the
